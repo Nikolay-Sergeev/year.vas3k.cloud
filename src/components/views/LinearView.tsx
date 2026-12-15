@@ -337,7 +337,7 @@ const LinearView: React.FC<LinearViewProps> = ({ selectedYear, dateCells, setDat
                           onMouseDown={() => handleMouseDown(day)}
                           onMouseEnter={() => handleMouseEnter(day)}
                           onCustomTextChange={(text) => handleCustomTextChange(day, text)}
-                          onKeyboardPaint={() => applyColorToDate(day, dateCells, selectedColorTexture, setDateCells)}
+                          onPaint={() => applyColorToDate(day, dateCells, selectedColorTexture, setDateCells)}
                           customText={customText}
                           customTextOverflow="overflow-x"
                         />

@@ -117,6 +117,15 @@ test('phone planning is touch safe, saves full notes, and keeps browsing prefere
   }
   await page.setViewportSize({ width: 390, height: 740 });
   const touch = await context.newCDPSession(page);
+  const startHold = async target => {
+    await target.scrollIntoViewIfNeeded();
+    const rect = await target.boundingBox();
+    const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await page.locator('.day-held').waitFor({ timeout: 2500 });
+    return point;
+  };
+  const release = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const box = await page.locator('.mobile-day[data-date="2027-0-15"]').boundingBox();
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
   for (let step = 1; step <= 8; step++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 - step * 24 }] });
@@ -138,6 +147,11 @@ test('phone planning is touch safe, saves full notes, and keeps browsing prefere
   assert.deepEqual(stored(), seed);
   await page.getByRole('button', { name: 'Choose a date', exact: true }).click();
   await chooseMonth(0);
+  await page.locator('.mobile-day[data-date="2027-0-1"]').tap();
+  await startHold(page.locator('.mobile-day[data-date="2027-0-3"]'));
+  await release();
+  await page.getByRole('dialog').getByText('Sunday, 3 January', { exact: true }).waitFor({ timeout: 2500 });
+  await page.getByRole('button', { name: 'Close day editor' }).tap();
   await page.locator('.mobile-day[data-date="2027-0-1"]').tap();
   const summary = page.getByRole('region', { name: 'Selected day', exact: true });
   await summary.getByText('New Year’s Day', { exact: true }).waitFor();
@@ -271,5 +285,30 @@ test('phone planning is touch safe, saves full notes, and keeps browsing prefere
   await page.locator(`.desktop-calendar .day[data-date="${leapYear}-0-1"]`).waitFor();
   await until(async () => stored().selectedYear === leapYear && await page.locator('.save-status-label').innerText() === 'Saved on server', 'Year arrows did not finish saving');
   assert.deepEqual(stored().dateCells, seed.dateCells, 'Year arrows changed calendar entries');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const key = `${leapYear}-5-15`;
+  const day = page.locator(`.desktop-calendar .day[data-date="${key}"]`);
+  const baseline = writes;
+  const finger = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 100, clientY: 100 };
+  await day.dispatchEvent('pointerdown', finger);
+  await day.dispatchEvent('pointerup', finger);
+  assert.equal(await day.getAttribute('data-colored'), 'false', 'A tap painted a day');
+  await day.dispatchEvent('pointerdown', finger);
+  await day.dispatchEvent('pointerdown', { ...finger, pointerId: 8, isPrimary: false });
+  await page.waitForTimeout(600);
+  await day.dispatchEvent('pointerup', finger);
+  assert.equal(await day.getAttribute('data-colored'), 'false', 'A second finger did not cancel the hold');
+  const point = await startHold(day);
+  assert.equal(await day.getAttribute('data-colored'), 'false');
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, y: point.y - 60 }] });
+  await release();
+  await page.waitForTimeout(600);
+  assert.equal(writes, baseline, 'Scrolling after a hold saved a change');
+  assert.equal(await day.getAttribute('data-colored'), 'false');
+  await startHold(day.locator('.day-number'));
+  await release();
+  await until(() => stored().dateCells[key]?.color === 'purple', 'Hold did not paint the target date');
+  assert.deepEqual(stored().dateCells, { ...seed.dateCells, [key]: { color: 'purple' } });
+  assert.equal(await day.locator('[contenteditable=true]').count(), 0);
   assert.deepEqual(errors, []);
 });

@@ -1,6 +1,7 @@
 import { isToday, isWeekend } from "date-fns"
 import React, { useState } from "react"
 import { COLORS, ColorTextureCode, TEXTURES, UI_COLORS, WEEKEND_COLOR } from "../utils/colors"
+import { useDayHold } from "./useDayHold"
 import CustomText from "./CustomText"
 
 interface DayProps {
@@ -10,7 +11,7 @@ interface DayProps {
   onClick?: () => void
   onMouseDown?: () => void
   onMouseEnter?: () => void
-  onKeyboardPaint?: () => void
+  onPaint?: () => void
   customText?: string
   onCustomTextChange?: (text: string) => void
   customTextOverflow?: "overflow-x" | "overflow-y" | "no-overflow"
@@ -23,11 +24,12 @@ const Day: React.FC<DayProps> = ({
   onClick,
   onMouseDown,
   onMouseEnter,
-  onKeyboardPaint,
+  onPaint,
   customText = "",
   onCustomTextChange,
   customTextOverflow = "overflow-x",
 }) => {
+  const beginHold = useDayHold(String(date.getTime()))
   const dayNumber = date.getDate()
   const [isHovered, setIsHovered] = useState(false)
   const [isCreatingCustomText, setIsCreatingCustomText] = useState(false)
@@ -74,10 +76,7 @@ const Day: React.FC<DayProps> = ({
 
   const handleDayNumberClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    if (onCustomTextChange) {
-      setIsCreatingCustomText(true)
-      onCustomTextChange("")
-    }
+    if (onCustomTextChange) setIsCreatingCustomText(true)
   }
 
   const handleCustomTextChange = (text: string) => {
@@ -102,7 +101,7 @@ const Day: React.FC<DayProps> = ({
       tabIndex={0}
       aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}${customText ? `: ${customText}` : ""}`}
       aria-keyshortcuts="Space"
-      onKeyDown={(event) => { if (event.target === event.currentTarget && event.key === " ") { event.preventDefault(); onKeyboardPaint?.() } }}
+      onKeyDown={(event) => { if (event.target === event.currentTarget && event.key === " ") { event.preventDefault(); onPaint?.() } }}
       onClick={(e) => {
         if (e.target !== e.currentTarget) {
           return
@@ -110,12 +109,19 @@ const Day: React.FC<DayProps> = ({
         if (onClick) onClick()
       }}
       onPointerDown={(e) => {
+        if (e.pointerType === "touch") {
+          if (e.target === e.currentTarget || (e.target as Element).closest(".day-number, .day-number-label")) {
+            beginHold(e, () => onPaint?.())
+          }
+          return
+        }
         if (e.target !== e.currentTarget) {
           return
         }
         if (onMouseDown) onMouseDown()
       }}
       onPointerEnter={(e) => {
+        if (e.pointerType === "touch") return
         if (e.target !== e.currentTarget) {
           return
         }

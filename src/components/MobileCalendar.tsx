@@ -2,6 +2,7 @@ import { eachDayOfInterval, endOfMonth, format, getDay, isToday, isWeekend, star
 import React, { useEffect, useRef, useState } from "react"
 import { useCalendar } from "../contexts/CalendarContext"
 import { ALL_COLOR_TEXTURE_CODES, COLOR_LABELS, getAppearanceLabel, getAppearanceName, applyColorToDate, COLORS, ColorTextureCode, DateCellData, getDateKey, TEXTURES, UI_COLORS, WEEKEND_COLOR } from "../utils/colors"
+import { useDayHold } from "./useDayHold"
 import CalendarTitle from "./CalendarTitle"
 import "./MobileCalendar.css"
 
@@ -32,6 +33,7 @@ const MobileCalendar: React.FC = () => {
   })
   const [selectedDay, setSelectedDay] = useState(() => defaultDay(selectedYear, month))
   const [isEditing, setIsEditing] = useState(false)
+  const beginHold = useDayHold(`${selectedYear}-${month}-${view}`)
   const dialog = useRef<HTMLDialogElement>(null)
   const previousYear = useRef(selectedYear)
 
@@ -138,6 +140,7 @@ const MobileCalendar: React.FC = () => {
         {days.map(day => {
           const cell = dateCells.get(getDateKey(day)) || {}
           return <button type="button" className="mobile-day" key={day.getDate()} data-date={getDateKey(day)} data-today={isToday(day)} aria-pressed={selectedDay === day.getDate()}
+            onPointerDown={event => beginHold(event, () => openEditor(day.getDate()))}
             style={appearance(cell, day)} aria-label={`${format(day, "EEEE, d MMMM")}${cell.customText ? `: ${cell.customText}` : ""}`} onClick={() => setSelectedDay(day.getDate())}>
             <span className="mobile-day-number">{day.getDate()}</span>{cell.customText && <NoteMark />}
           </button>

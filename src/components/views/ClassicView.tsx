@@ -236,7 +236,7 @@ const ClassicView: React.FC<ClassicViewProps> = ({ selectedYear, dateCells, setD
                               onMouseDown={() => handleMouseDown(day)}
                               onMouseEnter={() => handleMouseEnter(day)}
                               onCustomTextChange={(text) => handleCustomTextChange(day, text)}
-                              onKeyboardPaint={() => applyColorToDate(day, dateCells, selectedColorTexture, setDateCells)}
+                              onPaint={() => applyColorToDate(day, dateCells, selectedColorTexture, setDateCells)}
                               customText={customText}
                               customTextOverflow="overflow-x"
                             />
